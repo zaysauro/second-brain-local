@@ -1,0 +1,1 @@
+export interface SystemStats{os_name:string;os_version:string;total_ram_gb:number;used_ram_gb:number;cpu_usage_percent:number;document_count:number;memory_count:number;database_status:string;ollama_status:string}
