@@ -18,6 +18,8 @@ npm run tauri:dev
 
 - Desktop nativo com Tauri 2, dashboard e SQLite local com migrações aditivas.
 - Editor de notas Markdown com criação, edição, busca e exclusão local explícita.
+- Memórias persistentes com categoria, nível de confiança, referências e fluxo candidata → confirmada/rejeitada/arquivada.
+- Chat RAG incorpora somente memórias confirmadas e solicita citações dos IDs de documentos e memórias.
 - Grafo de conhecimento visual com notas, projetos, pessoas, conceitos, fontes, relações, pesquisa, zoom, pan e inspetor.
 - Biblioteca com pastas locais, indexação recursiva de Markdown, TXT, RST e PDF textual.
 - PDF extraído via `pdftotext` (Poppler); arquivos originais nunca são alterados.
