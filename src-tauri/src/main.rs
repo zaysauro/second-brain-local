@@ -15,6 +15,7 @@ fn main(){
   commands::library::index_library,
   commands::ai::ollama_status,
   commands::ai::ask_local_brain,
+  commands::ai::list_chat_history,
   commands::ai::embed_pending_documents,
   commands::notes::list_notes,
   commands::notes::save_note,
