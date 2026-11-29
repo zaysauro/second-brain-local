@@ -1,28 +1,43 @@
-# Arquitetura — Second Brain Local
+# Arquitetura
 
-## Princípios
-- Local-first: conteúdo, índices, grafo e memória permanecem no dispositivo.
-- Nenhuma API paga obrigatória e provedores de LLM/embeddings substituíveis.
-- Respostas futuras do RAG devem citar arquivo e localização.
-- Permissões mínimas e nenhuma operação destrutiva sobre originais.
+## Camadas
 
-## Componentes
-- Tauri 2: janela desktop e bridge IPC.
-- React + TypeScript + Vite: interface.
-- Rust: comandos nativos, validação e acesso ao sistema.
-- SQLite via rusqlite: persistência transacional local, WAL e foreign keys.
-- sysinfo: métricas do dispositivo.
-- directories: diretório de dados por plataforma.
+- UI: React + TypeScript + Vite.
+- Desktop: Tauri 2.
+- Backend: Rust commands.
+- Persistência: SQLite com WAL e migrações aditivas.
+- Busca lexical: FTS5.
+- Busca semântica: embeddings via Ollama e similaridade de cosseno no backend.
+- Geração: Ollama `/api/chat`, acessível somente em loopback.
 
-## Knowledge Graph
-- `graph_nodes`: título, tipo, conteúdo e timestamps.
-- `graph_edges`: relações nomeadas com foreign keys e unicidade.
-- Comandos Tauri validam tipos, limites de título/relação, existência dos nós e impedem auto-referência.
-- A UI renderiza os registros persistidos em SVG; busca e inspeção são locais.
-- A migração de grafo é aditiva e não modifica documentos ou memórias existentes.
+## Dados locais
 
-## Segurança e persistência
-O banco é criado no diretório de dados da aplicação. A conexão é protegida por Mutex; WAL, foreign_keys e timeout são habilitados. Operações de grafo são executadas pelo backend Rust, não diretamente pelo frontend. Não há envio de conteúdo à rede.
+- `documents`: metadados e status de indexação.
+- `document_content`: conteúdo extraído.
+- `document_fts`: índice textual.
+- `document_embeddings`: vetores e modelo usado.
+- `watched_folders`: caminhos explicitamente adicionados.
+- `graph_nodes` / `graph_edges`: mapa do conhecimento e relações.
+- `memories`: reservado para memória curada.
 
-## Próximos módulos
-MarkdownIngest, WikiLinkParser, OllamaClient, EmbeddingProvider, HybridRetriever, MemoryEngine, backup/restore e KnowledgeGraphLayout (force simulation, zoom e pan).
+A indexação não modifica arquivos de origem. Atualizações de conteúdo invalidam embeddings antigos. IDs de documentos são estáveis por caminho.
+
+## Fluxo de ingestão
+
+A tela Biblioteca executa varredura recursiva limitada a 12 níveis, ignora links simbólicos, aceita arquivos de até 10 MB e indexa Markdown, TXT, RST e PDF com texto. PDF usa `pdftotext`. O FTS5 mantém busca textual; links `[[...]]` são mapeados para arestas quando o documento de destino já existe.
+
+A varredura periódica ocorre a cada 60 segundos enquanto Biblioteca estiver aberta. Não existe serviço de background separado.
+
+## RAG
+
+1. Pergunta é enviada ao endpoint local de embeddings.
+2. Se houver vetores compatíveis, o backend calcula similaridade por cosseno.
+3. Sem vetor disponível, usa FTS5.
+4. Os trechos recuperados são enviados como contexto ao modelo de chat Ollama.
+5. O prompt instrui o modelo a sinalizar falta de evidência.
+
+O projeto não envia documentos a APIs externas.
+
+## Limites e próximos incrementos
+
+OCR, DOCX/HTML, chunking com sobreposição, citações com posição/página, resolução bidirecional de links pendentes, importação/exportação Markdown, edição de notas, gestão de exclusões, serviço de background, sincronização e testes de integração ainda requerem trabalho.
