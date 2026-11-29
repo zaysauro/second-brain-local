@@ -4,7 +4,7 @@ import{FilePlus,Save,Trash2,Search,FileText,AlertTriangle,Link2}from"lucide-reac
 type Note={id:string;title:string;kind:string;content:string;created_at:string};
 export default function NotesPage(){
  const[notes,setNotes]=useState<Note[]>([]),[selected,setSelected]=useState<string|null>(null),[title,setTitle]=useState(""),[content,setContent]=useState(""),[query,setQuery]=useState(""),[busy,setBusy]=useState(false),[dirty,setDirty]=useState(false),[error,setError]=useState(""),[saved,setSaved]=useState("");
- const active=notes.find(n=>n.id===selected);const readOnly=Boolean(selected?.startsWith("document-"));
+ const readOnly=Boolean(selected?.startsWith("document-"));
  const filtered=useMemo(()=>notes.filter(n=>n.title.toLowerCase().includes(query.toLowerCase())||n.content.toLowerCase().includes(query.toLowerCase())),[notes,query]);
  const load=async()=>{try{const all=await invoke<Note[]>("list_notes");setNotes(all);if(!selected&&all.length){setSelected(all[0].id);setTitle(all[0].title);setContent(all[0].content)}}catch(e){setError(String(e))}};
  useEffect(()=>{void load()},[]);
