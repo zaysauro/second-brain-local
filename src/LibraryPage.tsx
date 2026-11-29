@@ -1,0 +1,14 @@
+import{useEffect,useState}from"react";import{invoke}from"@tauri-apps/api/core";import{FolderPlus,RefreshCw,FileText,AlertTriangle}from"lucide-react";
+type Report={scanned:number;indexed:number;skipped:number;errors:string[]};
+export default function LibraryPage(){const[folders,setFolders]=useState<string[]>([]),[path,setPath]=useState(""),[report,setReport]=useState<Report|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState("");
+const load=async()=>{try{setFolders(await invoke<string[]>("list_library_folders"))}catch(e){setError(String(e))}};useEffect(()=>{void load()},[]);
+const add=async()=>{setBusy(true);setError("");try{await invoke("add_library_folder",{path});setPath("");await load()}catch(e){setError(String(e))}finally{setBusy(false)}};
+const scan=async()=>{setBusy(true);setError("");try{setReport(await invoke<Report>("index_library"))}catch(e){setError(String(e))}finally{setBusy(false)}};
+return <div className="content"><div className="heading"><div><label>BIBLIOTECA LOCAL</label><h1>Documentos</h1><p>Adicione pastas locais para indexar notas e documentos sem enviar arquivos para a nuvem.</p></div><button className="primary-btn" onClick={()=>void scan()} disabled={busy}><RefreshCw size={15}/> {busy?"Processando…":"Indexar pastas"}</button></div>
+<div className="panel library-panel"><b>Pastas monitoradas para indexação</b><small>O aplicativo verifica estas pastas quando você solicita uma indexação. Os originais nunca são movidos ou apagados.</small>
+<div className="folder-add"><input value={path} onChange={e=>setPath(e.target.value)} placeholder="/Users/seu-usuario/Documents/SecondBrain"/><button className="primary-btn" disabled={busy||!path.trim()} onClick={()=>void add()}><FolderPlus size={15}/> Adicionar pasta</button></div>
+{folders.length?folders.map(p=><div className="folder-row" key={p}><FolderPlus size={16}/><span>{p}</span></div>):<div className="empty"><FileText size={24}/><b>Nenhuma pasta adicionada</b><span>Informe o caminho de uma pasta do Mac acima.</span></div>}
+</div>
+{report&&<div className="panel library-panel"><b>Resultado da indexação</b><div className="metrics"><article className="metric"><strong>{report.scanned}</strong><span>Arquivos verificados</span></article><article className="metric"><strong>{report.indexed}</strong><span>Indexados</span></article><article className="metric"><strong>{report.skipped}</strong><span>Ignorados</span></article></div>{report.errors.length>0&&<div className="notice"><AlertTriangle size={16}/><div>{report.errors.slice(0,12).map((e,i)=><p key={i}>{e}</p>)}</div></div>}</div>}
+{error&&<div className="notice"><AlertTriangle size={16}/>{error}</div>}
+<div className="notice">Formatos: Markdown, TXT, RST e PDF (PDF exige <code>pdftotext</code>/Poppler). Limite atual: 10 MB por arquivo. Indexação manual; monitoramento automático em tempo real ainda não está habilitado.</div></div>}
