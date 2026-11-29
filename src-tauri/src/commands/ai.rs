@@ -45,7 +45,7 @@ pub fn ask_local_brain(database:State<'_,Database>,question:String,model:String,
  };
  let memories=database.list_memories().unwrap_or_default().into_iter().filter(|m|m.status=="confirmed").map(|m|format!("\n- {}: {} [memória: {}]",m.category,m.content,m.id)).collect::<String>();
  let context=format!("{context}\n\nMEMÓRIAS CONFIRMADAS:{memories}");
- let history=database.chat_history(&conversation_id,8).unwrap_or_default().into_iter().map(|m|format!("{}: {}",m.role,m.content)).collect::<Vec<_>>().join("\\n");
+ let history=database.chat_history(&conversation_id,8).unwrap_or_default().into_iter().map(|m|format!("{}: {}",m.role,m.content)).collect::<Vec<_>>().join("\n");
  let prompt=format!("Responda em português usando prioritariamente o contexto local abaixo. Cite documentos usando seus identificadores [documento: ...] e memórias como [memória: ...]. Se não houver evidência suficiente, diga claramente. Não invente fontes.\n\nCONTEXTO LOCAL:{context}\n\nHISTÓRICO RECENTE:{history}\n\nPERGUNTA: {}",question);
  let response=client()?.post("http://127.0.0.1:11434/api/chat").json(&json!({"model":model,"stream":false,"messages":[{"role":"user","content":prompt}]})).send().map_err(|e|format!("Não foi possível conectar ao Ollama: {e}"))?;
  if !response.status().is_success(){return Err(format!("Ollama respondeu HTTP {}",response.status()))}
