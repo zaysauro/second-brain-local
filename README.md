@@ -17,12 +17,13 @@ npm run tauri:dev
 ## Funcionalidades na branch atual
 
 - Desktop nativo com Tauri 2, dashboard e SQLite local com migrações aditivas.
-- Grafo de conhecimento visual com notas, projetos, pessoas, conceitos, fontes, relações, pesquisa, zoom e inspetor.
+- Editor de notas Markdown com criação, edição, busca e exclusão local explícita.
+- Grafo de conhecimento visual com notas, projetos, pessoas, conceitos, fontes, relações, pesquisa, zoom, pan e inspetor.
 - Biblioteca com pastas locais, indexação recursiva de Markdown, TXT, RST e PDF textual.
 - PDF extraído via `pdftotext` (Poppler); arquivos originais nunca são alterados.
 - Indexação periódica a cada 60 segundos enquanto a tela Biblioteca estiver aberta; botão para indexar imediatamente.
 - Conteúdo indexado em SQLite FTS5 para busca textual.
-- Links `[[wiki-links]]` convertidos em arestas do grafo quando o destino já foi indexado.
+- Links `[[wiki-links]]` convertidos em arestas do grafo; links são atualizados ao salvar notas.
 - Integração local com Ollama: listagem de modelos, chat, geração de embeddings e recuperação semântica por similaridade de cosseno.
 - RAG local com busca textual como fallback quando embeddings ainda não existem.
 - Nenhuma chave de API ou serviço de nuvem é exigido.
@@ -53,7 +54,7 @@ brew install poppler
 - Embeddings armazenados localmente; se o conteúdo mudar, o vetor antigo é invalidado.
 - A varredura automática ocorre enquanto a tela Biblioteca está aberta; não é um daemon de background.
 - Wiki-links: links são resolvidos para documentos já indexados; reindexe após importar destinos novos para resolver referências pendentes.
-- Ainda não há OCR para PDFs escaneados, importação DOCX/HTML, sincronização iCloud, edição Markdown completa, gerenciamento visual de exclusões, nem serviço de background independente da tela.
+- Ainda não há OCR para PDFs escaneados, importação DOCX/HTML, sincronização iCloud, preview Markdown renderizado, gerenciamento de exclusão de documentos importados, nem serviço de background independente da tela.
 
 ## Verificações
 
