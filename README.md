@@ -1,71 +1,81 @@
 # Second Brain Local (SBL)
 
-Aplicativo desktop local-first para organizar conhecimento pessoal com IA local. Desenvolvido para macOS e Windows com Tauri 2, Rust, React, TypeScript e SQLite.
+Aplicativo desktop local-first para organizar conhecimento pessoal com grafo visual e IA local. Tauri 2, Rust, React, TypeScript e SQLite. Alvo principal: macOS Apple Silicon (incluindo M5); Windows também é suportado.
 
-## Começar no Mac
+## Instalação no Mac
 
-Consulte [o guia de instalação macOS](docs/MACOS-QUICKSTART.md). Com os pré-requisitos instalados:
+Consulte [docs/MACOS-QUICKSTART.md](docs/MACOS-QUICKSTART.md).
 
 ```bash
 git clone https://github.com/zaysauro/second-brain-local.git
 cd second-brain-local
-git checkout feature/fase-1-foundation
+git checkout feature/knowledge-graph-mainline
 bash scripts/macos-setup.sh
 npm run tauri:dev
 ```
 
-## Estado do projeto
+## Funcionalidades na branch atual
 
-**Fase 1 — Fundação desktop**
-- Shell desktop Tauri 2 e interface React.
-- Dashboard com métricas do sistema operacional.
-- Banco SQLite no diretório de dados do usuário.
-- Esquema inicial para documentos e memórias.
-- Estrutura modular para integração futura com Ollama.
+- Desktop nativo com Tauri 2, dashboard e SQLite local com migrações aditivas.
+- Editor de notas Markdown com criação, edição, busca e exclusão local explícita.
+- Memórias persistentes com categoria, nível de confiança, referências e fluxo candidata → confirmada/rejeitada/arquivada.
+- Chat RAG incorpora somente memórias confirmadas e solicita citações dos IDs de documentos e memórias.
+- Grafo de conhecimento visual com notas, projetos, pessoas, conceitos, fontes, relações, pesquisa, zoom, pan e inspetor.
+- Biblioteca com pastas locais, indexação recursiva de Markdown, TXT, RST e PDF textual.
+- PDF extraído via `pdftotext` (Poppler); arquivos originais nunca são alterados.
+- Indexação periódica a cada 60 segundos enquanto a tela Biblioteca estiver aberta; botão para indexar imediatamente.
+- Conteúdo indexado em SQLite FTS5 para busca textual.
+- Links `[[wiki-links]]` convertidos em arestas do grafo; links são atualizados ao salvar notas.
+- Integração local com Ollama: listagem de modelos, chat, geração de embeddings e recuperação semântica por similaridade de cosseno.
+- RAG local com busca textual como fallback quando embeddings ainda não existem.
+- Nenhuma chave de API ou serviço de nuvem é exigido.
 
-Ainda não há ingestão documental, RAG ou chat com IA nesta fase. A interface identifica os módulos ainda não implementados.
+## Configurar IA local
 
-## Requisitos
+Instale e inicie o Ollama, depois:
 
-- Node.js 20+ e npm.
-- Rust stable via rustup.
-- Pré-requisitos nativos do Tauri 2: https://v2.tauri.app/start/prerequisites/
+```bash
+ollama pull qwen3.5:9b
+ollama pull nomic-embed-text
+```
 
-## Desenvolvimento
+No app, abra Biblioteca, adicione uma pasta e indexe. Gere os embeddings com `nomic-embed-text`. Em seguida use Chat com memória e escolha o modelo de chat instalado.
+
+PDF requer Poppler:
+
+```bash
+brew install poppler
+```
+
+## Formatos e limites atuais
+
+- Indexação: Markdown, TXT, RST e PDF com camada de texto.
+- Tamanho máximo por arquivo: 10 MB.
+- Profundidade máxima de varredura: 12 diretórios.
+- Até 100 documentos por lote de embeddings.
+- Embeddings armazenados localmente; se o conteúdo mudar, o vetor antigo é invalidado.
+- A varredura automática ocorre enquanto a tela Biblioteca está aberta; não é um daemon de background.
+- Wiki-links: links são resolvidos para documentos já indexados; reindexe após importar destinos novos para resolver referências pendentes.
+- Ainda não há OCR para PDFs escaneados, importação DOCX/HTML, sincronização iCloud, preview Markdown renderizado, gerenciamento de exclusão de documentos importados, nem serviço de background independente da tela.
+
+## Verificações
 
 ```bash
 npm install
 npm run check
 npm run build
+cargo check --manifest-path src-tauri/Cargo.toml
 npm run tauri:dev
 ```
 
-Backend Rust: `cd src-tauri && cargo check`
+Build nativo: `npm run tauri:build`. Assinatura e notarização macOS exigem certificados Apple próprios.
 
-Build desktop: `npm run tauri:build`
+## Privacidade e segurança
 
-Os artefatos são gerados em `src-tauri/target/release/bundle`. Builds macOS devem rodar em macOS; builds Windows devem rodar em Windows. Assinatura e notarização macOS exigem certificados próprios.
+Banco, índice FTS e embeddings ficam no diretório de dados local do aplicativo. A comunicação com Ollama usa apenas `127.0.0.1:11434`. Nenhum documento é movido ou apagado. A indexação lê arquivos e grava cópias derivadas no SQLite. Pastas adicionadas são explicitamente selecionadas pelo usuário.
 
-## Privacidade e persistência
+## Documentação
 
-O banco SQLite é criado no diretório de dados do usuário resolvido pelo crate `directories`. Os arquivos originais não são movidos, renomeados, apagados nem enviados para serviços externos. Nesta fase, não há comunicação de rede com serviços de IA.
-
-## Estrutura
-
-- `src/`: interface React.
-- `src-tauri/src/commands/`: comandos nativos.
-- `src-tauri/src/database/`: banco e migrações iniciais.
-- `docs/`: arquitetura e instruções de desenvolvimento.
-
-## Roadmap
-
-1. Fundação desktop e persistência local.
-2. Descoberta do Ollama e chat local.
-3. Biblioteca e ingestão documental.
-4. Busca híbrida e RAG com citações.
-5. Memória persistente e consolidação.
-6. Knowledge Graph.
-7. Contradições e inteligência temporal.
-8. Monitoramento de pastas.
-9. Segurança, backup e restauração.
-10. CI multiplataforma e instaladores.
+- [Quickstart macOS](docs/MACOS-QUICKSTART.md)
+- [Arquitetura](docs/ARCHITECTURE.md)
+- [Knowledge Graph](docs/KNOWLEDGE-GRAPH.md)

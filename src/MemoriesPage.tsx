@@ -1,0 +1,23 @@
+import{useEffect,useMemo,useState}from"react";
+import{invoke}from"@tauri-apps/api/core";
+import{BrainCircuit,Plus,Save,Search,ShieldCheck,AlertTriangle}from"lucide-react";
+type Memory={id:string;category:string;content:string;confidence:number;source_refs:string;status:"candidate"|"confirmed"|"rejected"|"archived";created_at:string};
+const labels:Record<Memory["status"],string>={candidate:"Candidata",confirmed:"Confirmada",rejected:"Rejeitada",archived:"Arquivada"};
+export default function MemoriesPage(){
+ const[items,setItems]=useState<Memory[]>([]),[selected,setSelected]=useState<string|null>(null),[category,setCategory]=useState("Preferência"),[content,setContent]=useState(""),[confidence,setConfidence]=useState(.7),[refs,setRefs]=useState(""),[status,setStatus]=useState<Memory["status"]>("candidate"),[query,setQuery]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[saved,setSaved]=useState("");
+ const filtered=useMemo(()=>items.filter(m=>(m.category+" "+m.content).toLowerCase().includes(query.toLowerCase())),[items,query]);
+ const load=async()=>{try{const all=await invoke<Memory[]>("list_memories");setItems(all);if(!selected&&all.length){const m=all[0];setSelected(m.id);setCategory(m.category);setContent(m.content);setConfidence(m.confidence);setRefs(JSON.parse(m.source_refs||"[]").join(", "));setStatus(m.status)}}catch(e){setError(String(e))}};
+ useEffect(()=>{void load()},[]);
+ const select=(m:Memory)=>{setSelected(m.id);setCategory(m.category);setContent(m.content);setConfidence(m.confidence);try{setRefs((JSON.parse(m.source_refs||"[]") as string[]).join(", "))}catch{setRefs("")}setStatus(m.status);setSaved("")};
+ const fresh=()=>{setSelected(null);setCategory("Preferência");setContent("");setConfidence(.7);setRefs("");setStatus("candidate");setSaved("")};
+ const save=async()=>{setBusy(true);setError("");const sourceRefs=refs.split(",").map(x=>x.trim()).filter(Boolean);try{if(selected){await invoke("update_memory",{id:selected,category,content,confidence,sourceRefs,status})}else{const m=await invoke<Memory>("create_memory",{category,content,confidence,sourceRefs});setSelected(m.id);setStatus(m.status)}await load();setSaved("Memória salva localmente")}catch(e){setError(String(e))}finally{setBusy(false)}};
+ return <div className="content"><div className="heading"><div><label>MEMÓRIA CURADA</label><h1>Memórias</h1><p>Registre fatos e aprendizados importantes. Confirme manualmente o que deve permanecer como memória confiável.</p></div><button className="primary-btn" onClick={fresh}><Plus size={15}/> Nova memória</button></div>
+ <div className="memory-workspace"><aside className="memory-list"><div className="notes-search"><Search size={15}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar memórias"/></div>{filtered.map(m=><button key={m.id} className={selected===m.id?"memory-item selected":"memory-item"} onClick={()=>select(m)}><BrainCircuit size={16}/><span><b>{m.category}</b><small>{m.content.slice(0,88)}</small><i className={"memory-status "+m.status}>{labels[m.status]}</i></span></button>)}{!filtered.length&&<div className="empty"><BrainCircuit size={22}/><span>Nenhuma memória registrada.</span></div>}</aside>
+ <section className="memory-editor"><div className="memory-toolbar"><span>{saved||"Armazenamento SQLite local"}</span><button className="primary-btn" onClick={()=>void save()} disabled={busy||!content.trim()}><Save size={14}/> Salvar</button></div>
+ <label>Categoria<input value={category} onChange={e=>setCategory(e.target.value)} maxLength={60}/></label><label>Conteúdo<textarea value={content} onChange={e=>setContent(e.target.value)} rows={7} maxLength={4000} placeholder="Descreva uma informação que vale a pena lembrar."/></label>
+ <div className="memory-fields"><label>Confiança <b>{Math.round(confidence*100)}%</b><input type="range" min="0" max="1" step=".05" value={confidence} onChange={e=>setConfidence(Number(e.target.value))}/></label><label>Status<select value={status} onChange={e=>setStatus(e.target.value as Memory["status"])}><option value="candidate">Candidata</option><option value="confirmed">Confirmada</option><option value="rejected">Rejeitada</option><option value="archived">Arquivada</option></select></label></div>
+ <label>Referências de origem (IDs separados por vírgula)<input value={refs} onChange={e=>setRefs(e.target.value)} placeholder="document-id, note-id"/></label>
+ <div className="notice"><ShieldCheck size={15}/> Memórias novas começam como candidatas. A confirmação é uma ação explícita; o aplicativo não transforma automaticamente uma resposta da IA em fato permanente.</div>
+ </section></div>{error&&<div className="notice"><AlertTriangle size={15}/>{error}</div>}
+ </div>
+}
