@@ -5,3 +5,4 @@ pub mod library;
 #[cfg(test)]
 mod library_tests;
 pub mod notes;
+pub mod memories;
