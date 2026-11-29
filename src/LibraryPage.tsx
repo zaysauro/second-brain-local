@@ -12,7 +12,7 @@ export default function LibraryPage() {
  const [embeddingModel,setEmbeddingModel]=useState("nomic-embed-text");
  const [embedded,setEmbedded]=useState<number|null>(null);
  const load=async()=>{try{setFolders(await invoke<string[]>("list_library_folders"))}catch(e){setError(String(e))}};
- useEffect(()=>{void load()},[]);
+ useEffect(()=>{void load();const timer=window.setInterval(()=>{void invoke<Report>("index_library").then(setReport).catch(e=>setError(String(e)))},60_000);return()=>window.clearInterval(timer)},[]);
  const add=async()=>{setBusy(true);setError("");try{await invoke("add_library_folder",{path});setPath("");await load()}catch(e){setError(String(e))}finally{setBusy(false)}};
  const scan=async()=>{setBusy(true);setError("");try{setReport(await invoke<Report>("index_library"))}catch(e){setError(String(e))}finally{setBusy(false)}};
  const embed=async()=>{setBusy(true);setError("");try{setEmbedded(await invoke<number>("embed_pending_documents",{model:embeddingModel}))}catch(e){setError(String(e))}finally{setBusy(false)}};
