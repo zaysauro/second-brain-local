@@ -4,3 +4,4 @@ pub mod ai;
 pub mod library;
 #[cfg(test)]
 mod library_tests;
+pub mod notes;
