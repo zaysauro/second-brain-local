@@ -32,6 +32,10 @@ A tela Biblioteca executa varredura recursiva limitada a 12 níveis, ignora link
 
 A varredura periódica ocorre a cada 60 segundos enquanto Biblioteca estiver aberta. Não existe serviço de background separado.
 
+## Memória curada
+
+A tabela `memories` mantém registros com categoria, conteúdo, confiança, referências de origem e status. Novos registros começam como `candidate`; somente registros `confirmed` são incluídos no contexto do chat. Rejeitar ou arquivar altera o status sem apagar o histórico.
+
 ## RAG
 
 1. Pergunta é enviada ao endpoint local de embeddings.
