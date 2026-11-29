@@ -33,3 +33,20 @@
 @media(max-width:900px){.notes-workspace{grid-template-columns:1fr}.notes-list{max-height:220px}.note-editor{min-height:520px}}
 
 .graph-canvas svg{cursor:grab;touch-action:none}.graph-canvas svg:active{cursor:grabbing}.note-title-input:disabled,.markdown-editor:disabled{opacity:.75;cursor:not-allowed}
+
+/* Curated memory manager */
+.memory-workspace{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;margin-top:22px;min-height:590px}
+.memory-list,.memory-editor{min-width:0;background:var(--panel,#151d29);border:1px solid var(--line,#283242);border-radius:14px;padding:14px}
+.memory-list{max-height:760px;overflow:auto}
+.memory-item{display:flex;gap:10px;width:100%;text-align:left;padding:12px 9px;margin-top:5px;border:0;border-radius:9px;background:transparent;color:#aebbd0;cursor:pointer}
+.memory-item.selected,.memory-item:hover{background:#202c3d;color:#fff}
+.memory-item>span{display:grid;gap:5px;min-width:0}.memory-item b{font-size:13px}.memory-item small{font-size:11px;color:#8796aa;line-height:1.5}
+.memory-status{width:max-content;font-size:10px;font-style:normal;padding:3px 7px;border-radius:12px;background:#2c394b;color:#aebbd0}
+.memory-status.confirmed{background:#193d32;color:#8bd3ad}.memory-status.rejected{background:#47272c;color:#e9a1a8}.memory-status.archived{background:#34333b;color:#b7b4c2}
+.memory-editor{display:flex;flex-direction:column;gap:16px}
+.memory-toolbar{display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;border-bottom:1px solid #293547;color:#8e9db2;font-size:12px}
+.memory-editor label{display:grid;gap:8px;color:#aebbd0;font-size:12px}
+.memory-editor input:not([type=range]),.memory-editor textarea,.memory-editor select{width:100%;background:#0d1420;color:#e7edf6;border:1px solid #344155;border-radius:9px;padding:11px;font:inherit}
+.memory-editor textarea{resize:vertical;line-height:1.6}
+.memory-fields{display:grid;grid-template-columns:1fr 1fr;gap:18px}.memory-fields input[type=range]{width:100%}
+@media(max-width:900px){.memory-workspace{grid-template-columns:1fr}.memory-list{max-height:240px}}
