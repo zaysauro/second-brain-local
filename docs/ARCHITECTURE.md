@@ -22,6 +22,10 @@
 
 A indexação não modifica arquivos de origem. Atualizações de conteúdo invalidam embeddings antigos. IDs de documentos são estáveis por caminho.
 
+## Editor de notas
+
+Notas Markdown são armazenadas em `graph_nodes` com `kind='note'`. O editor permite criar, editar e excluir notas criadas manualmente. Documentos importados usam IDs `document-*` e são somente leitura no editor. Ao salvar uma nota, as arestas `wikilink` de origem são reconstruídas a partir de `[[Título]]`.
+
 ## Fluxo de ingestão
 
 A tela Biblioteca executa varredura recursiva limitada a 12 níveis, ignora links simbólicos, aceita arquivos de até 10 MB e indexa Markdown, TXT, RST e PDF com texto. PDF usa `pdftotext`. O FTS5 mantém busca textual; links `[[...]]` são mapeados para arestas quando o documento de destino já existe.
