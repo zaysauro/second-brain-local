@@ -9,7 +9,13 @@ fn main(){
   commands::system::get_dashboard_stats,
   commands::graph::get_graph_snapshot,
   commands::graph::create_graph_node,
-  commands::graph::connect_graph_nodes
+  commands::graph::connect_graph_nodes,
+  commands::library::add_library_folder,
+  commands::library::list_library_folders,
+  commands::library::index_library,
+  commands::ai::ollama_status,
+  commands::ai::ask_local_brain,
+  commands::ai::embed_pending_documents
  ])
  .run(tauri::generate_context!()).expect("Erro ao executar o Second Brain Local");
 }
