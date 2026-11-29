@@ -31,3 +31,5 @@
 .note-editor-footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:12px;color:#8190a6;font-size:11px}
 .note-editor-footer span{display:flex;align-items:center;gap:6px}
 @media(max-width:900px){.notes-workspace{grid-template-columns:1fr}.notes-list{max-height:220px}.note-editor{min-height:520px}}
+
+.graph-canvas svg{cursor:grab;touch-action:none}.graph-canvas svg:active{cursor:grabbing}.note-title-input:disabled,.markdown-editor:disabled{opacity:.75;cursor:not-allowed}
