@@ -63,6 +63,26 @@ impl Database {
   c.execute("INSERT OR IGNORE INTO graph_edges(id,source_id,target_id,relation) VALUES(?1,?2,?3,?4)",params![format!("edge-{now}"),source,target,relation])?;
   Ok(())
  }
+ pub fn list_notes(&self)->Result<Vec<GraphNode>>{
+  let c=self.connection.lock().map_err(|_|rusqlite::Error::InvalidQuery)?;
+  let mut q=c.prepare("SELECT id,title,kind,content,created_at FROM graph_nodes WHERE kind='note' ORDER BY updated_at DESC")?;
+  let rows=q.query_map([],|r|Ok(GraphNode{id:r.get(0)?,title:r.get(1)?,kind:r.get(2)?,content:r.get(3)?,created_at:r.get(4)?}))?;
+  rows.collect()
+ }
+ pub fn save_note(&self,id:Option<&str>,title:&str,content:&str)->Result<GraphNode>{
+  let c=self.connection.lock().map_err(|_|rusqlite::Error::InvalidQuery)?;
+  let note_id=id.map(str::to_owned).unwrap_or_else(||format!("note-{}",SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos()));
+  c.execute("INSERT INTO graph_nodes(id,title,kind,content) VALUES(?1,?2,'note',?3) ON CONFLICT(id) DO UPDATE SET title=excluded.title,content=excluded.content,updated_at=CURRENT_TIMESTAMP",params![note_id,title,content])?;
+  c.execute("DELETE FROM graph_edges WHERE source_id=?1 AND relation='wikilink'",params![note_id])?;
+  let mut rest=content;let mut links=Vec::new();
+  while let Some(start)=rest.find("[["){rest=&rest[start+2..];if let Some(end)=rest.find("]]"){let target=rest[..end].split('|').next().unwrap_or("").trim().to_lowercase();if !target.is_empty(){links.push(target)}rest=&rest[end+2..]}else{break}}
+  for target in links {let found:Option<String>=c.query_row("SELECT id FROM graph_nodes WHERE lower(title)=?1 AND kind='note' LIMIT 1",params![target],|r|r.get(0)).optional()?;if let Some(target_id)=found{if target_id!=note_id{let edge=format!("wikilink-{}-{}",note_id,target_id);c.execute("INSERT OR IGNORE INTO graph_edges(id,source_id,target_id,relation) VALUES(?1,?2,?3,'wikilink')",params![edge,note_id,target_id])?;}}}
+  c.query_row("SELECT id,title,kind,content,created_at FROM graph_nodes WHERE id=?1",params![note_id],|r|Ok(GraphNode{id:r.get(0)?,title:r.get(1)?,kind:r.get(2)?,content:r.get(3)?,created_at:r.get(4)?}))
+ }
+ pub fn delete_note(&self,id:&str)->Result<usize>{
+  let c=self.connection.lock().map_err(|_|rusqlite::Error::InvalidQuery)?;
+  c.execute("DELETE FROM graph_nodes WHERE id=?1 AND kind='note' AND id NOT LIKE 'document-%'",params![id])
+ }
  pub fn index_document(&self,path:&str,name:&str,kind:&str,hash:&str,size:i64,content:&str)->Result<String>{
   let id=format!("doc-{}",hex::encode(Sha256::digest(path.as_bytes())));
   let c=self.connection.lock().map_err(|_|rusqlite::Error::InvalidQuery)?;
