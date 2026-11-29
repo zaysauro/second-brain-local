@@ -31,7 +31,11 @@ impl Database {
   CREATE INDEX IF NOT EXISTS idx_graph_nodes_kind ON graph_nodes(kind);
   CREATE TABLE IF NOT EXISTS graph_edges(id TEXT PRIMARY KEY,source_id TEXT NOT NULL REFERENCES graph_nodes(id) ON DELETE CASCADE,target_id TEXT NOT NULL REFERENCES graph_nodes(id) ON DELETE CASCADE,relation TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,CHECK(source_id <> target_id),UNIQUE(source_id,target_id,relation));
   CREATE INDEX IF NOT EXISTS idx_graph_edges_source ON graph_edges(source_id); CREATE INDEX IF NOT EXISTS idx_graph_edges_target ON graph_edges(target_id);
-  INSERT OR IGNORE INTO schema_migrations(version) VALUES(1); INSERT OR IGNORE INTO schema_migrations(version) VALUES(2);")?;
+  CREATE TABLE IF NOT EXISTS document_content(document_id TEXT PRIMARY KEY REFERENCES documents(id) ON DELETE CASCADE,content TEXT NOT NULL,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+  CREATE TABLE IF NOT EXISTS document_embeddings(document_id TEXT PRIMARY KEY REFERENCES documents(id) ON DELETE CASCADE,model TEXT NOT NULL,vector_json TEXT NOT NULL,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+  CREATE VIRTUAL TABLE IF NOT EXISTS document_fts USING fts5(document_id UNINDEXED,file_name,content, tokenize=unicode61);
+  CREATE TABLE IF NOT EXISTS watched_folders(path TEXT PRIMARY KEY,recursive INTEGER NOT NULL DEFAULT 1,enabled INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+  INSERT OR IGNORE INTO schema_migrations(version) VALUES(1); INSERT OR IGNORE INTO schema_migrations(version) VALUES(2); INSERT OR IGNORE INTO schema_migrations(version) VALUES(3);")?;
   Ok(Self{connection:Mutex::new(connection)})
  }
  pub fn count_records(&self)->Result<(i64,i64)>{let c=self.connection.lock().map_err(|_|rusqlite::Error::InvalidQuery)?;let d=c.query_row("SELECT COUNT(*) FROM documents WHERE status='indexed'",[],|r|r.get(0))?;let m=c.query_row("SELECT COUNT(*) FROM memories WHERE status='confirmed'",[],|r|r.get(0))?;Ok((d,m))}
@@ -57,6 +61,40 @@ impl Database {
   let now=SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
   c.execute("INSERT OR IGNORE INTO graph_edges(id,source_id,target_id,relation) VALUES(?1,?2,?3,?4)",params![format!("edge-{now}"),source,target,relation])?;
   Ok(())
+ }
+ pub fn index_document(&self,path:&str,name:&str,kind:&str,hash:&str,size:i64,content:&str)->Result<String>{
+  let id=format!("doc-{}",hash);
+  let c=self.connection.lock().map_err(|_|rusqlite::Error::InvalidQuery)?;
+  c.execute("INSERT INTO documents(id,file_path,file_name,file_type,content_hash,status,file_size,indexed_at,updated_at) VALUES(?1,?2,?3,?4,?5,'indexed',?6,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP) ON CONFLICT(file_path) DO UPDATE SET file_name=excluded.file_name,file_type=excluded.file_type,content_hash=excluded.content_hash,status='indexed',file_size=excluded.file_size,indexed_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP",params![id,path,name,kind,hash,size])?;
+  let actual_id:String=c.query_row("SELECT id FROM documents WHERE file_path=?1",params![path],|r|r.get(0))?;
+  c.execute("INSERT INTO document_content(document_id,content) VALUES(?1,?2) ON CONFLICT(document_id) DO UPDATE SET content=excluded.content,updated_at=CURRENT_TIMESTAMP",params![actual_id,content])?;
+  c.execute("DELETE FROM document_fts WHERE document_id=?1",params![actual_id])?;
+  c.execute("INSERT INTO document_fts(document_id,file_name,content) VALUES(?1,?2,?3)",params![actual_id,name,content])?;
+  Ok(actual_id)
+ }
+ pub fn search_documents(&self,query:&str,limit:i64)->Result<Vec<(String,String,String)>>{
+  let c=self.connection.lock().map_err(|_|rusqlite::Error::InvalidQuery)?;
+  let mut s=c.prepare("SELECT d.id,d.file_name,substr(dc.content,1,1200) FROM document_fts f JOIN documents d ON d.id=f.document_id JOIN document_content dc ON dc.document_id=d.id WHERE document_fts MATCH ?1 ORDER BY rank LIMIT ?2")?;
+  let rows=s.query_map(params![query,limit],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)))?;
+  rows.collect()
+ }
+ pub fn store_embedding(&self,id:&str,model:&str,vector_json:&str)->Result<()>{
+  let c=self.connection.lock().map_err(|_|rusqlite::Error::InvalidQuery)?;
+  c.execute("INSERT INTO document_embeddings(document_id,model,vector_json) VALUES(?1,?2,?3) ON CONFLICT(document_id) DO UPDATE SET model=excluded.model,vector_json=excluded.vector_json,updated_at=CURRENT_TIMESTAMP",params![id,model,vector_json])?;Ok(())
+ }
+ pub fn documents_for_embedding(&self)->Result<Vec<(String,String)>>{
+  let c=self.connection.lock().map_err(|_|rusqlite::Error::InvalidQuery)?;
+  let mut s=c.prepare("SELECT d.id,dc.content FROM documents d JOIN document_content dc ON dc.document_id=d.id LEFT JOIN document_embeddings e ON e.document_id=d.id WHERE e.document_id IS NULL AND d.status='indexed' LIMIT 100")?;
+  let rows=s.query_map([],|r|Ok((r.get(0)?,r.get(1)?)))?;rows.collect()
+ }
+ pub fn add_watched_folder(&self,path:&str)->Result<()>{
+  let c=self.connection.lock().map_err(|_|rusqlite::Error::InvalidQuery)?;
+  c.execute("INSERT INTO watched_folders(path) VALUES(?1) ON CONFLICT(path) DO UPDATE SET enabled=1",params![path])?;Ok(())
+ }
+ pub fn watched_folders(&self)->Result<Vec<String>>{
+  let c=self.connection.lock().map_err(|_|rusqlite::Error::InvalidQuery)?;
+  let mut s=c.prepare("SELECT path FROM watched_folders WHERE enabled=1 ORDER BY path")?;
+  let rows=s.query_map([],|r|r.get(0))?;rows.collect()
  }
 }
 pub fn database_path()->PathBuf{ProjectDirs::from("com","SecondBrainLocal","SBL").expect("Diretório de dados do usuário indisponível").data_dir().join("sbl_database.sqlite")}
