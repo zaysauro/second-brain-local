@@ -1,5 +1,5 @@
 use directories::ProjectDirs;
-use rusqlite::{params, Connection, Result};
+use rusqlite::{params, Connection, OptionalExtension, Result};
 use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -70,6 +70,10 @@ impl Database {
   c.execute("INSERT INTO document_content(document_id,content) VALUES(?1,?2) ON CONFLICT(document_id) DO UPDATE SET content=excluded.content,updated_at=CURRENT_TIMESTAMP",params![actual_id,content])?;
   c.execute("DELETE FROM document_fts WHERE document_id=?1",params![actual_id])?;
   c.execute("INSERT INTO document_fts(document_id,file_name,content) VALUES(?1,?2,?3)",params![actual_id,name,content])?;
+  c.execute("INSERT INTO graph_nodes(id,title,kind,content) VALUES(?1,?2,'note',?3) ON CONFLICT(id) DO UPDATE SET title=excluded.title,content=excluded.content,updated_at=CURRENT_TIMESTAMP",params![format!("document-{actual_id}"),name,content.chars().take(5000).collect::<String>()])?;
+  let mut links=Vec::new();let mut rest=content;
+  while let Some(start)=rest.find("[["){rest=&rest[start+2..];if let Some(end)=rest.find("]]"){let target=rest[..end].split('|').next().unwrap_or("").trim();if !target.is_empty(){links.push(target.to_lowercase());}rest=&rest[end+2..];}else{break}}
+  for target in links {let found:Option<String>=c.query_row("SELECT id FROM graph_nodes WHERE lower(title)=?1 AND kind='note' LIMIT 1",params![target],|r|r.get(0)).optional()?;if let Some(target_id)=found{if target_id!=format!("document-{actual_id}"){let edge_id=format!("wikilink-{}-{}",actual_id,target_id);c.execute("INSERT OR IGNORE INTO graph_edges(id,source_id,target_id,relation) VALUES(?1,?2,?3,'wikilink')",params![edge_id,format!("document-{actual_id}"),target_id])?;}}}
   Ok(actual_id)
  }
  pub fn search_documents(&self,query:&str,limit:i64)->Result<Vec<(String,String,String)>>{
