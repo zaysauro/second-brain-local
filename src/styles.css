@@ -12,3 +12,4 @@
 .folder-row{display:flex;gap:12px;align-items:center;padding:14px 4px;border-top:1px solid #293547;color:#aebbd0;overflow-wrap:anywhere}
 .folder-row svg{flex-shrink:0}.chat-model{display:flex;align-items:center;gap:12px;padding-bottom:18px;border-bottom:1px solid #293547}.chat-model label{color:#aebbd0}.chat-model select{max-width:280px}
 .chat-answer{min-height:280px;padding:24px 8px;line-height:1.7;white-space:pre-wrap}.chat-answer>p{white-space:pre-wrap}.chat-input{display:flex;align-items:flex-end;gap:12px}.chat-input textarea{resize:vertical}.chat-answer .empty{display:grid;justify-items:center;gap:12px;padding:50px 20px;text-align:center;color:#95a3b8}.chat-answer .empty b{color:#e7edf6}.library-panel .metrics{margin-top:20px}
+.library-actions{display:flex;gap:10px}.library-panel label{display:grid;gap:8px;color:#aebbd0}.library-panel label input{background:#0d1420;color:#e7edf6;border:1px solid #344155;border-radius:9px;padding:10px}
