@@ -73,7 +73,7 @@ impl Database {
   c.execute("INSERT INTO document_content(document_id,content) VALUES(?1,?2) ON CONFLICT(document_id) DO UPDATE SET content=excluded.content,updated_at=CURRENT_TIMESTAMP",params![actual_id,content])?;
   c.execute("DELETE FROM document_fts WHERE document_id=?1",params![actual_id])?;
   c.execute("INSERT INTO document_fts(document_id,file_name,content) VALUES(?1,?2,?3)",params![actual_id,name,content])?;
-  c.execute("INSERT INTO graph_nodes(id,title,kind,content) VALUES(?1,?2,'note',?3) ON CONFLICT(id) DO UPDATE SET title=excluded.title,content=excluded.content,updated_at=CURRENT_TIMESTAMP",params![format!("document-{actual_id}"),name,content.chars().take(5000).collect::<String>()])?;
+  c.execute("INSERT INTO graph_nodes(id,title,kind,content) VALUES(?1,?2,'note',?3) ON CONFLICT(id) DO UPDATE SET title=excluded.title,content=excluded.content,updated_at=CURRENT_TIMESTAMP",params![format!("document-{actual_id}"),std::path::Path::new(name).file_stem().and_then(|v|v.to_str()).unwrap_or(name),content.chars().take(5000).collect::<String>()])?;
   let mut links=Vec::new();let mut rest=content;
   while let Some(start)=rest.find("[["){rest=&rest[start+2..];if let Some(end)=rest.find("]]"){let target=rest[..end].split('|').next().unwrap_or("").trim();if !target.is_empty(){links.push(target.to_lowercase());}rest=&rest[end+2..];}else{break}}
   for target in links {let found:Option<String>=c.query_row("SELECT id FROM graph_nodes WHERE lower(title)=?1 AND kind='note' LIMIT 1",params![target],|r|r.get(0)).optional()?;if let Some(target_id)=found{if target_id!=format!("document-{actual_id}"){let edge_id=format!("wikilink-{}-{}",actual_id,target_id);c.execute("INSERT OR IGNORE INTO graph_edges(id,source_id,target_id,relation) VALUES(?1,?2,?3,'wikilink')",params![edge_id,format!("document-{actual_id}"),target_id])?;}}}
@@ -89,10 +89,10 @@ impl Database {
   let c=self.connection.lock().map_err(|_|rusqlite::Error::InvalidQuery)?;
   c.execute("INSERT INTO document_embeddings(document_id,model,vector_json) VALUES(?1,?2,?3) ON CONFLICT(document_id) DO UPDATE SET model=excluded.model,vector_json=excluded.vector_json,updated_at=CURRENT_TIMESTAMP",params![id,model,vector_json])?;Ok(())
  }
- pub fn documents_for_embedding(&self)->Result<Vec<(String,String)>>{
+ pub fn documents_for_embedding(&self,model:&str)->Result<Vec<(String,String)>>{
   let c=self.connection.lock().map_err(|_|rusqlite::Error::InvalidQuery)?;
-  let mut s=c.prepare("SELECT d.id,dc.content FROM documents d JOIN document_content dc ON dc.document_id=d.id LEFT JOIN document_embeddings e ON e.document_id=d.id WHERE e.document_id IS NULL AND d.status='indexed' LIMIT 100")?;
-  let rows=s.query_map([],|r|Ok((r.get(0)?,r.get(1)?)))?;rows.collect()
+  let mut s=c.prepare("SELECT d.id,dc.content FROM documents d JOIN document_content dc ON dc.document_id=d.id LEFT JOIN document_embeddings e ON e.document_id=d.id WHERE (e.document_id IS NULL OR e.model<>?1) AND d.status='indexed' LIMIT 100")?;
+  let rows=s.query_map(params![model],|r|Ok((r.get(0)?,r.get(1)?)))?;rows.collect()
  }
  pub fn semantic_search(&self,query_vector:&[f32],limit:usize)->Result<Vec<(String,String,String,f32)>>{
   let c=self.connection.lock().map_err(|_|rusqlite::Error::InvalidQuery)?;
