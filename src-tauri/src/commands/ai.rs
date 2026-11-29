@@ -36,7 +36,7 @@ pub fn ask_local_brain(database:State<'_,Database>,question:String,model:String,
  if question.trim().is_empty(){return Err("Digite uma pergunta.".into())}
  if model.trim().is_empty(){return Err("Informe o modelo Ollama (ex.: qwen3.5:9b).".into())}
  let vector_value=client()?.post("http://127.0.0.1:11434/api/embed").json(&json!({"model":embedding_model,"input":question})).send().ok().filter(|r|r.status().is_success()).and_then(|r|r.json::<Value>().ok()).and_then(|v|v.pointer("/embeddings/0").cloned());
- let semantic=vector_value.and_then(|v|serde_json::from_value::<Vec<f32>>(v).ok()).and_then(|v|database.semantic_search(&v,6).ok()).unwrap_or_default();
+ let semantic=vector_value.and_then(|v|serde_json::from_value::<Vec<f32>>(v).ok()).and_then(|v|database.semantic_search(&v,&embedding_model,6).ok()).unwrap_or_default();
  let context=if !semantic.is_empty(){semantic.iter().map(|(_,name,body,score)|format!("\\n### {name} (similaridade {:.2})\\n{} ",score,body.chars().take(1600).collect::<String>())).collect::<String>()}else{
   let terms=question.split_whitespace().filter(|w|w.chars().count()>2).map(|w|format!("\\\"{}\\\"",w.replace('"',""))).take(8).collect::<Vec<_>>().join(" OR ");
   let hits=if terms.is_empty(){vec![]}else{database.search_documents(&terms,6).unwrap_or_default()};
