@@ -1,6 +1,7 @@
 use directories::ProjectDirs;
 use rusqlite::{params, Connection, OptionalExtension, Result};
 use serde::Serialize;
+use sha2::{Digest,Sha256};
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -63,8 +64,10 @@ impl Database {
   Ok(())
  }
  pub fn index_document(&self,path:&str,name:&str,kind:&str,hash:&str,size:i64,content:&str)->Result<String>{
-  let id=format!("doc-{}",hash);
+  let id=format!("doc-{}",hex::encode(Sha256::digest(path.as_bytes())));
   let c=self.connection.lock().map_err(|_|rusqlite::Error::InvalidQuery)?;
+  let old_hash:Option<String>=c.query_row("SELECT content_hash FROM documents WHERE file_path=?1",params![path],|r|r.get(0)).optional()?;
+  if old_hash.as_deref()!=Some(hash){let old_id:Option<String>=c.query_row("SELECT id FROM documents WHERE file_path=?1",params![path],|r|r.get(0)).optional()?;if let Some(old_id)=old_id{c.execute("DELETE FROM document_embeddings WHERE document_id=?1",params![old_id])?;}}
   c.execute("INSERT INTO documents(id,file_path,file_name,file_type,content_hash,status,file_size,indexed_at,updated_at) VALUES(?1,?2,?3,?4,?5,'indexed',?6,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP) ON CONFLICT(file_path) DO UPDATE SET file_name=excluded.file_name,file_type=excluded.file_type,content_hash=excluded.content_hash,status='indexed',file_size=excluded.file_size,indexed_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP",params![id,path,name,kind,hash,size])?;
   let actual_id:String=c.query_row("SELECT id FROM documents WHERE file_path=?1",params![path],|r|r.get(0))?;
   c.execute("INSERT INTO document_content(document_id,content) VALUES(?1,?2) ON CONFLICT(document_id) DO UPDATE SET content=excluded.content,updated_at=CURRENT_TIMESTAMP",params![actual_id,content])?;
