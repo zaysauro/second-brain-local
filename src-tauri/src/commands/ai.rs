@@ -1,0 +1,46 @@
+use crate::database::Database;
+use serde::{Deserialize,Serialize};
+use serde_json::{json,Value};
+use std::time::Duration;
+use tauri::State;
+
+#[derive(Serialize)] pub struct OllamaStatus { pub available:bool,pub version:Option<String>,pub models:Vec<String>,pub error:Option<String> }
+#[derive(Deserialize)] struct Tags { models:Option<Vec<Model>> }
+#[derive(Deserialize)] struct Model { name:String }
+fn client()->Result<reqwest::blocking::Client,String>{reqwest::blocking::Client::builder().timeout(Duration::from_secs(90)).build().map_err(|e|e.to_string())}
+#[tauri::command]
+pub fn ollama_status()->OllamaStatus{
+ let c=match client(){Ok(c)=>c,Err(e)=>return OllamaStatus{available:false,version:None,models:vec![],error:Some(e)}};
+ match c.get("http://127.0.0.1:11434/api/tags").send(){
+  Ok(r) if r.status().is_success()=>match r.json::<Tags>(){Ok(t)=>OllamaStatus{available:true,version:None,models:t.models.unwrap_or_default().into_iter().map(|m|m.name).collect(),error:None},Err(e)=>OllamaStatus{available:false,version:None,models:vec![],error:Some(e.to_string())}},
+  Ok(r)=>OllamaStatus{available:false,version:None,models:vec![],error:Some(format!("Ollama respondeu HTTP {}",r.status()))},
+  Err(e)=>OllamaStatus{available:false,version:None,models:vec![],error:Some(e.to_string())}
+ }
+}
+#[tauri::command]
+pub fn embed_pending_documents(database:State<'_,Database>,model:String)->Result<usize,String>{
+ if model.trim().is_empty(){return Err("Informe um modelo de embedding.".into())}
+ let pending=database.documents_for_embedding().map_err(|e|e.to_string())?;let c=client()?;
+ let mut count=0;
+ for (id,content) in pending {
+  let response=c.post("http://127.0.0.1:11434/api/embed").json(&json!({"model":model,"input":content.chars().take(12000).collect::<String>()})).send().map_err(|e|e.to_string())?;
+  if !response.status().is_success(){return Err(format!("Ollama embeddings: HTTP {}",response.status()))}
+  let value:Value=response.json().map_err(|e|e.to_string())?;
+  let vector=value.get("embeddings").and_then(|v|v.get(0)).ok_or("Resposta de embedding inválida")?;
+  database.store_embedding(&id,&model,&vector.to_string()).map_err(|e|e.to_string())?;count+=1;
+ }
+ Ok(count)
+}
+#[tauri::command]
+pub fn ask_local_brain(database:State<'_,Database>,question:String,model:String)->Result<String,String>{
+ if question.trim().is_empty(){return Err("Digite uma pergunta.".into())}
+ if model.trim().is_empty(){return Err("Informe o modelo Ollama (ex.: qwen3.5:9b).".into())}
+ let terms=question.split_whitespace().filter(|w|w.chars().count()>2).map(|w|format!("\"{}\"",w.replace('"',""))).take(8).collect::<Vec<_>>().join(" OR ");
+ let hits=if terms.is_empty(){vec![]}else{database.search_documents(&terms,6).unwrap_or_default()};
+ let context=hits.iter().map(|(_,name,body)|format!("\n### {name}\n{body}")).collect::<String>();
+ let prompt=format!("Responda em português usando prioritariamente o contexto local abaixo. Se o contexto não contiver a resposta, diga claramente que não encontrou evidência suficiente. Não invente fontes.\n\nCONTEXTO LOCAL:{context}\n\nPERGUNTA: {}",question);
+ let response=client()?.post("http://127.0.0.1:11434/api/chat").json(&json!({"model":model,"stream":false,"messages":[{"role":"user","content":prompt}]})).send().map_err(|e|format!("Não foi possível conectar ao Ollama: {e}"))?;
+ if !response.status().is_success(){return Err(format!("Ollama respondeu HTTP {}",response.status()))}
+ let value:Value=response.json().map_err(|e|e.to_string())?;
+ value.pointer("/message/content").and_then(Value::as_str).map(str::to_owned).ok_or("Resposta do modelo em formato inesperado".into())
+}
