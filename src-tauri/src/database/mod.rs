@@ -78,6 +78,11 @@ impl Database {
   let mut rest=content;let mut links=Vec::new();
   while let Some(start)=rest.find("[["){rest=&rest[start+2..];if let Some(end)=rest.find("]]"){let target=rest[..end].split('|').next().unwrap_or("").trim().to_lowercase();if !target.is_empty(){links.push(target)}rest=&rest[end+2..]}else{break}}
   for target in links {let found:Option<String>=c.query_row("SELECT id FROM graph_nodes WHERE lower(title)=?1 AND kind='note' LIMIT 1",params![target],|r|r.get(0)).optional()?;if let Some(target_id)=found{if target_id!=note_id{let edge=format!("wikilink-{}-{}",note_id,target_id);c.execute("INSERT OR IGNORE INTO graph_edges(id,source_id,target_id,relation) VALUES(?1,?2,?3,'wikilink')",params![edge,note_id,target_id])?;}}}
+  c.execute("DELETE FROM graph_edges WHERE relation='wikilink' AND source_id IN (SELECT id FROM graph_nodes WHERE kind='note' AND id NOT LIKE 'document-%')",[])?;
+  let mut all=c.prepare("SELECT id,title,content FROM graph_nodes WHERE kind='note' AND id NOT LIKE 'document-%'")?;
+  let rows=all.query_map([],|r|Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?,r.get::<_,String>(2)?)))?.collect::<Result<Vec<_>>>()?;drop(all);
+  let title_map:std::collections::HashMap<String,String>=rows.iter().map(|(id,title,_)|(title.to_lowercase(),id.clone())).collect();
+  for (source,_,body) in rows {let mut rest=body.as_str();while let Some(start)=rest.find("[["){rest=&rest[start+2..];if let Some(end)=rest.find("]]"){let target=rest[..end].split('|').next().unwrap_or("").trim().to_lowercase();if let Some(target_id)=title_map.get(&target){if target_id!=&source{let edge=format!("wikilink-{}-{}",source,target_id);c.execute("INSERT OR IGNORE INTO graph_edges(id,source_id,target_id,relation) VALUES(?1,?2,?3,'wikilink')",params![edge,source,target_id])?;}}rest=&rest[end+2..]}else{break}}}
   c.query_row("SELECT id,title,kind,content,created_at FROM graph_nodes WHERE id=?1",params![note_id],|r|Ok(GraphNode{id:r.get(0)?,title:r.get(1)?,kind:r.get(2)?,content:r.get(3)?,created_at:r.get(4)?}))
  }
  pub fn delete_note(&self,id:&str)->Result<usize>{
@@ -116,10 +121,10 @@ impl Database {
   let mut s=c.prepare("SELECT d.id,dc.content FROM documents d JOIN document_content dc ON dc.document_id=d.id LEFT JOIN document_embeddings e ON e.document_id=d.id WHERE (e.document_id IS NULL OR e.model<>?1) AND d.status='indexed' LIMIT 100")?;
   let rows=s.query_map(params![model],|r|Ok((r.get(0)?,r.get(1)?)))?;rows.collect()
  }
- pub fn semantic_search(&self,query_vector:&[f32],limit:usize)->Result<Vec<(String,String,String,f32)>>{
+ pub fn semantic_search(&self,query_vector:&[f32],model:&str,limit:usize)->Result<Vec<(String,String,String,f32)>>{
   let c=self.connection.lock().map_err(|_|rusqlite::Error::InvalidQuery)?;
-  let mut stmt=c.prepare("SELECT d.id,d.file_name,dc.content,e.vector_json FROM document_embeddings e JOIN documents d ON d.id=e.document_id JOIN document_content dc ON dc.document_id=d.id")?;
-  let rows=stmt.query_map([],|r|Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?,r.get::<_,String>(2)?,r.get::<_,String>(3)?)))?;
+  let mut stmt=c.prepare("SELECT d.id,d.file_name,dc.content,e.vector_json FROM document_embeddings e JOIN documents d ON d.id=e.document_id JOIN document_content dc ON dc.document_id=d.id WHERE e.model=?1")?;
+  let rows=stmt.query_map(params![model],|r|Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?,r.get::<_,String>(2)?,r.get::<_,String>(3)?)))?;
   let mut scored=Vec::new();
   for row in rows {let (id,name,content,json)=row?;let vector:Vec<f32>=match serde_json::from_str(&json){Ok(v)=>v,Err(_)=>continue};if vector.len()!=query_vector.len()||vector.is_empty(){continue}
    let dot:f32=vector.iter().zip(query_vector).map(|(a,b)|a*b).sum();let na:f32=vector.iter().map(|v|v*v).sum::<f32>().sqrt();let nb:f32=query_vector.iter().map(|v|v*v).sum::<f32>().sqrt();if na>0.0&&nb>0.0{scored.push((id,name,content,dot/(na*nb)))}
