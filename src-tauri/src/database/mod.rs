@@ -12,6 +12,8 @@ pub struct Database { connection: Mutex<Connection> }
 pub struct GraphNode { pub id:String, pub title:String, pub kind:String, pub content:String, pub created_at:String }
 #[derive(Serialize, Clone)]
 pub struct GraphEdge { pub id:String, pub source_id:String, pub target_id:String, pub relation:String }
+#[derive(Serialize, Clone)]
+pub struct Memory { pub id:String, pub category:String, pub content:String, pub confidence:f64, pub source_refs:String, pub status:String, pub created_at:String }
 #[derive(Serialize)]
 pub struct GraphSnapshot { pub nodes:Vec<GraphNode>, pub edges:Vec<GraphEdge> }
 
@@ -38,6 +40,22 @@ impl Database {
   CREATE TABLE IF NOT EXISTS watched_folders(path TEXT PRIMARY KEY,recursive INTEGER NOT NULL DEFAULT 1,enabled INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
   INSERT OR IGNORE INTO schema_migrations(version) VALUES(1); INSERT OR IGNORE INTO schema_migrations(version) VALUES(2); INSERT OR IGNORE INTO schema_migrations(version) VALUES(3);")?;
   Ok(Self{connection:Mutex::new(connection)})
+ }
+ pub fn list_memories(&self)->Result<Vec<Memory>>{
+  let c=self.connection.lock().map_err(|_|rusqlite::Error::InvalidQuery)?;
+  let mut q=c.prepare("SELECT id,category,content,confidence,source_refs,status,created_at FROM memories ORDER BY updated_at DESC")?;
+  let rows=q.query_map([],|r|Ok(Memory{id:r.get(0)?,category:r.get(1)?,content:r.get(2)?,confidence:r.get(3)?,source_refs:r.get(4)?,status:r.get(5)?,created_at:r.get(6)?}))?;
+  rows.collect()
+ }
+ pub fn create_memory(&self,category:&str,content:&str,confidence:f64,source_refs:&str)->Result<Memory>{
+  let id=format!("memory-{}",SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos());
+  let c=self.connection.lock().map_err(|_|rusqlite::Error::InvalidQuery)?;
+  c.execute("INSERT INTO memories(id,category,content,confidence,source_refs,status) VALUES(?1,?2,?3,?4,?5,'candidate')",params![id,category,content,confidence,source_refs])?;
+  c.query_row("SELECT id,category,content,confidence,source_refs,status,created_at FROM memories WHERE id=?1",params![id],|r|Ok(Memory{id:r.get(0)?,category:r.get(1)?,content:r.get(2)?,confidence:r.get(3)?,source_refs:r.get(4)?,status:r.get(5)?,created_at:r.get(6)?}))
+ }
+ pub fn update_memory(&self,id:&str,category:&str,content:&str,confidence:f64,source_refs:&str,status:&str)->Result<usize>{
+  let c=self.connection.lock().map_err(|_|rusqlite::Error::InvalidQuery)?;
+  c.execute("UPDATE memories SET category=?2,content=?3,confidence=?4,source_refs=?5,status=?6,updated_at=CURRENT_TIMESTAMP WHERE id=?1",params![id,category,content,confidence,source_refs,status])
  }
  pub fn count_records(&self)->Result<(i64,i64)>{let c=self.connection.lock().map_err(|_|rusqlite::Error::InvalidQuery)?;let d=c.query_row("SELECT COUNT(*) FROM documents WHERE status='indexed'",[],|r|r.get(0))?;let m=c.query_row("SELECT COUNT(*) FROM memories WHERE status='confirmed'",[],|r|r.get(0))?;Ok((d,m))}
  pub fn graph_snapshot(&self)->Result<GraphSnapshot>{
