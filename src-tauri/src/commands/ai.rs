@@ -20,7 +20,7 @@ pub fn ollama_status()->OllamaStatus{
 #[tauri::command]
 pub fn embed_pending_documents(database:State<'_,Database>,model:String)->Result<usize,String>{
  if model.trim().is_empty(){return Err("Informe um modelo de embedding.".into())}
- let pending=database.documents_for_embedding().map_err(|e|e.to_string())?;let c=client()?;
+ let pending=database.documents_for_embedding(&model).map_err(|e|e.to_string())?;let c=client()?;
  let mut count=0;
  for (id,content) in pending {
   let response=c.post("http://127.0.0.1:11434/api/embed").json(&json!({"model":model,"input":content.chars().take(12000).collect::<String>()})).send().map_err(|e|e.to_string())?;
@@ -32,10 +32,10 @@ pub fn embed_pending_documents(database:State<'_,Database>,model:String)->Result
  Ok(count)
 }
 #[tauri::command]
-pub fn ask_local_brain(database:State<'_,Database>,question:String,model:String)->Result<String,String>{
+pub fn ask_local_brain(database:State<'_,Database>,question:String,model:String,embedding_model:String)->Result<String,String>{
  if question.trim().is_empty(){return Err("Digite uma pergunta.".into())}
  if model.trim().is_empty(){return Err("Informe o modelo Ollama (ex.: qwen3.5:9b).".into())}
- let vector_value=client()?.post("http://127.0.0.1:11434/api/embed").json(&json!({"model":model,"input":question})).send().ok().filter(|r|r.status().is_success()).and_then(|r|r.json::<Value>().ok()).and_then(|v|v.pointer("/embeddings/0").cloned());
+ let vector_value=client()?.post("http://127.0.0.1:11434/api/embed").json(&json!({"model":embedding_model,"input":question})).send().ok().filter(|r|r.status().is_success()).and_then(|r|r.json::<Value>().ok()).and_then(|v|v.pointer("/embeddings/0").cloned());
  let semantic=vector_value.and_then(|v|serde_json::from_value::<Vec<f32>>(v).ok()).and_then(|v|database.semantic_search(&v,6).ok()).unwrap_or_default();
  let context=if !semantic.is_empty(){semantic.iter().map(|(_,name,body,score)|format!("\\n### {name} (similaridade {:.2})\\n{} ",score,body.chars().take(1600).collect::<String>())).collect::<String>()}else{
   let terms=question.split_whitespace().filter(|w|w.chars().count()>2).map(|w|format!("\\\"{}\\\"",w.replace('"',""))).take(8).collect::<Vec<_>>().join(" OR ");
