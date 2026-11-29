@@ -37,12 +37,14 @@ pub fn ask_local_brain(database:State<'_,Database>,question:String,model:String,
  if model.trim().is_empty(){return Err("Informe o modelo Ollama (ex.: qwen3.5:9b).".into())}
  let vector_value=client()?.post("http://127.0.0.1:11434/api/embed").json(&json!({"model":embedding_model,"input":question})).send().ok().filter(|r|r.status().is_success()).and_then(|r|r.json::<Value>().ok()).and_then(|v|v.pointer("/embeddings/0").cloned());
  let semantic=vector_value.and_then(|v|serde_json::from_value::<Vec<f32>>(v).ok()).and_then(|v|database.semantic_search(&v,&embedding_model,6).ok()).unwrap_or_default();
- let context=if !semantic.is_empty(){semantic.iter().map(|(_,name,body,score)|format!("\\n### {name} (similaridade {:.2})\\n{} ",score,body.chars().take(1600).collect::<String>())).collect::<String>()}else{
+ let context=if !semantic.is_empty(){semantic.iter().map(|(id,name,body,score)|format!("\\n### {name} [documento: {id}] (similaridade {:.2})\\n{} ",score,body.chars().take(1600).collect::<String>())).collect::<String>()}else{
   let terms=question.split_whitespace().filter(|w|w.chars().count()>2).map(|w|format!("\\\"{}\\\"",w.replace('"',""))).take(8).collect::<Vec<_>>().join(" OR ");
   let hits=if terms.is_empty(){vec![]}else{database.search_documents(&terms,6).unwrap_or_default()};
-  hits.iter().map(|(_,name,body)|format!("\\n### {name}\\n{body}")).collect::<String>()
+  hits.iter().map(|(id,name,body)|format!("\\n### {name} [documento: {id}]\\n{body}")).collect::<String>()
  };
- let prompt=format!("Responda em português usando prioritariamente o contexto local abaixo. Se o contexto não contiver a resposta, diga claramente que não encontrou evidência suficiente. Não invente fontes.\n\nCONTEXTO LOCAL:{context}\n\nPERGUNTA: {}",question);
+ let memories=database.list_memories().unwrap_or_default().into_iter().filter(|m|m.status=="confirmed").map(|m|format!("\\n- {}: {} [memória: {}]",m.category,m.content,m.id)).collect::<String>();
+ let context=format!("{context}\\n\\nMEMÓRIAS CONFIRMADAS:{memories}");
+ let prompt=format!("Responda em português usando prioritariamente o contexto local abaixo. Cite documentos usando seus identificadores [documento: ...] e memórias como [memória: ...]. Se não houver evidência suficiente, diga claramente. Não invente fontes.\n\nCONTEXTO LOCAL:{context}\n\nPERGUNTA: {}",question);
  let response=client()?.post("http://127.0.0.1:11434/api/chat").json(&json!({"model":model,"stream":false,"messages":[{"role":"user","content":prompt}]})).send().map_err(|e|format!("Não foi possível conectar ao Ollama: {e}"))?;
  if !response.status().is_success(){return Err(format!("Ollama respondeu HTTP {}",response.status()))}
  let value:Value=response.json().map_err(|e|e.to_string())?;
