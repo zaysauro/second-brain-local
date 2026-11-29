@@ -1,4 +1,4 @@
-use crate::database::Database;
+use crate::database::{ChatMessage,Database};
 use serde::{Deserialize,Serialize};
 use serde_json::{json,Value};
 use std::time::Duration;
@@ -32,8 +32,9 @@ pub fn embed_pending_documents(database:State<'_,Database>,model:String)->Result
  Ok(count)
 }
 #[tauri::command]
-pub fn ask_local_brain(database:State<'_,Database>,question:String,model:String,embedding_model:String)->Result<String,String>{
+pub fn ask_local_brain(database:State<'_,Database>,question:String,model:String,embedding_model:String,conversation_id:String)->Result<String,String>{
  if question.trim().is_empty(){return Err("Digite uma pergunta.".into())}
+ if conversation_id.trim().is_empty()||conversation_id.len()>128{return Err("Identificador de conversa inválido.".into())}
  if model.trim().is_empty(){return Err("Informe o modelo Ollama (ex.: qwen3.5:9b).".into())}
  let vector_value=client()?.post("http://127.0.0.1:11434/api/embed").json(&json!({"model":embedding_model,"input":question})).send().ok().filter(|r|r.status().is_success()).and_then(|r|r.json::<Value>().ok()).and_then(|v|v.pointer("/embeddings/0").cloned());
  let semantic=vector_value.and_then(|v|serde_json::from_value::<Vec<f32>>(v).ok()).and_then(|v|database.semantic_search(&v,&embedding_model,6).ok()).unwrap_or_default();
@@ -44,9 +45,19 @@ pub fn ask_local_brain(database:State<'_,Database>,question:String,model:String,
  };
  let memories=database.list_memories().unwrap_or_default().into_iter().filter(|m|m.status=="confirmed").map(|m|format!("\n- {}: {} [memória: {}]",m.category,m.content,m.id)).collect::<String>();
  let context=format!("{context}\n\nMEMÓRIAS CONFIRMADAS:{memories}");
- let prompt=format!("Responda em português usando prioritariamente o contexto local abaixo. Cite documentos usando seus identificadores [documento: ...] e memórias como [memória: ...]. Se não houver evidência suficiente, diga claramente. Não invente fontes.\n\nCONTEXTO LOCAL:{context}\n\nPERGUNTA: {}",question);
+ let history=database.chat_history(&conversation_id,8).unwrap_or_default().into_iter().map(|m|format!("{}: {}",m.role,m.content)).collect::<Vec<_>>().join("\\n");
+ let prompt=format!("Responda em português usando prioritariamente o contexto local abaixo. Cite documentos usando seus identificadores [documento: ...] e memórias como [memória: ...]. Se não houver evidência suficiente, diga claramente. Não invente fontes.\n\nCONTEXTO LOCAL:{context}\n\nHISTÓRICO RECENTE:{history}\n\nPERGUNTA: {}",question);
  let response=client()?.post("http://127.0.0.1:11434/api/chat").json(&json!({"model":model,"stream":false,"messages":[{"role":"user","content":prompt}]})).send().map_err(|e|format!("Não foi possível conectar ao Ollama: {e}"))?;
  if !response.status().is_success(){return Err(format!("Ollama respondeu HTTP {}",response.status()))}
  let value:Value=response.json().map_err(|e|e.to_string())?;
- value.pointer("/message/content").and_then(Value::as_str).map(str::to_owned).ok_or("Resposta do modelo em formato inesperado".into())
+ let answer=value.pointer("/message/content").and_then(Value::as_str).map(str::to_owned).ok_or("Resposta do modelo em formato inesperado".to_string())?;
+ database.save_chat_message(&conversation_id,"user",&question).map_err(|e|e.to_string())?;
+ database.save_chat_message(&conversation_id,"assistant",&answer).map_err(|e|e.to_string())?;
+ Ok(answer)
+}
+
+#[tauri::command]
+pub fn list_chat_history(database:State<'_,Database>,conversation_id:String)->Result<Vec<ChatMessage>,String>{
+ if conversation_id.trim().is_empty()||conversation_id.len()>128{return Err("Identificador de conversa inválido.".into())}
+ database.chat_history(&conversation_id,100).map_err(|e|e.to_string())
 }
