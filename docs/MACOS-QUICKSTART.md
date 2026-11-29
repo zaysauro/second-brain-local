@@ -20,7 +20,7 @@ Feche e reabra o Terminal após instalar Rust.
 git clone https://github.com/zaysauro/second-brain-local.git
 cd second-brain-local
 git checkout feature/fase-1-foundation
-./scripts/macos-setup.sh
+bash scripts/macos-setup.sh
 ```
 O script verifica ferramentas, instala dependências JS e executa checks TypeScript, build Vite e `cargo check`. Não instala ferramentas do sistema automaticamente.
 
