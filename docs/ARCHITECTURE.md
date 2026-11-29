@@ -36,6 +36,10 @@ A varredura periódica ocorre a cada 60 segundos enquanto Biblioteca estiver abe
 
 A tabela `memories` mantém registros com categoria, conteúdo, confiança, referências de origem e status. Novos registros começam como `candidate`; somente registros `confirmed` são incluídos no contexto do chat. Rejeitar ou arquivar altera o status sem apagar o histórico.
 
+## Histórico de conversa
+
+A tabela `chat_messages` persiste mensagens por `conversation_id`, com papéis `user` e `assistant`. O backend recupera as últimas oito mensagens para manter continuidade contextual. A interface mantém o identificador da conversa no armazenamento local do WebView; iniciar uma nova conversa gera outro identificador, sem apagar conversas anteriores.
+
 ## RAG
 
 1. Pergunta é enviada ao endpoint local de embeddings.
