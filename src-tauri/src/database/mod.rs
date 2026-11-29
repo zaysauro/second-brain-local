@@ -13,6 +13,8 @@ pub struct GraphNode { pub id:String, pub title:String, pub kind:String, pub con
 #[derive(Serialize, Clone)]
 pub struct GraphEdge { pub id:String, pub source_id:String, pub target_id:String, pub relation:String }
 #[derive(Serialize, Clone)]
+pub struct ChatMessage { pub id:String, pub conversation_id:String, pub role:String, pub content:String, pub created_at:String }
+#[derive(Serialize, Clone)]
 pub struct Memory { pub id:String, pub category:String, pub content:String, pub confidence:f64, pub source_refs:String, pub status:String, pub created_at:String }
 #[derive(Serialize)]
 pub struct GraphSnapshot { pub nodes:Vec<GraphNode>, pub edges:Vec<GraphEdge> }
@@ -38,8 +40,21 @@ impl Database {
   CREATE TABLE IF NOT EXISTS document_embeddings(document_id TEXT PRIMARY KEY REFERENCES documents(id) ON DELETE CASCADE,model TEXT NOT NULL,vector_json TEXT NOT NULL,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
   CREATE VIRTUAL TABLE IF NOT EXISTS document_fts USING fts5(document_id UNINDEXED,file_name,content, tokenize=unicode61);
   CREATE TABLE IF NOT EXISTS watched_folders(path TEXT PRIMARY KEY,recursive INTEGER NOT NULL DEFAULT 1,enabled INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
-  INSERT OR IGNORE INTO schema_migrations(version) VALUES(1); INSERT OR IGNORE INTO schema_migrations(version) VALUES(2); INSERT OR IGNORE INTO schema_migrations(version) VALUES(3);")?;
+  CREATE TABLE IF NOT EXISTS chat_messages(id TEXT PRIMARY KEY,conversation_id TEXT NOT NULL,role TEXT NOT NULL CHECK(role IN ('user','assistant')),content TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+  CREATE INDEX IF NOT EXISTS idx_chat_messages_conversation ON chat_messages(conversation_id,created_at);
+  INSERT OR IGNORE INTO schema_migrations(version) VALUES(1); INSERT OR IGNORE INTO schema_migrations(version) VALUES(2); INSERT OR IGNORE INTO schema_migrations(version) VALUES(3); INSERT OR IGNORE INTO schema_migrations(version) VALUES(4);")?;
   Ok(Self{connection:Mutex::new(connection)})
+ }
+ pub fn chat_history(&self,conversation_id:&str,limit:i64)->Result<Vec<ChatMessage>>{
+  let c=self.connection.lock().map_err(|_|rusqlite::Error::InvalidQuery)?;
+  let mut q=c.prepare("SELECT id,conversation_id,role,content,created_at FROM (SELECT rowid,* FROM chat_messages WHERE conversation_id=?1 ORDER BY rowid DESC LIMIT ?2) ORDER BY rowid ASC")?;
+  let rows=q.query_map(params![conversation_id,limit],|r|Ok(ChatMessage{id:r.get(0)?,conversation_id:r.get(1)?,role:r.get(2)?,content:r.get(3)?,created_at:r.get(4)?}))?;
+  rows.collect()
+ }
+ pub fn save_chat_message(&self,conversation_id:&str,role:&str,content:&str)->Result<()>{
+  let id=format!("chat-{}",SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos());
+  let c=self.connection.lock().map_err(|_|rusqlite::Error::InvalidQuery)?;
+  c.execute("INSERT INTO chat_messages(id,conversation_id,role,content) VALUES(?1,?2,?3,?4)",params![id,conversation_id,role,content])?;Ok(())
  }
  pub fn list_memories(&self)->Result<Vec<Memory>>{
   let c=self.connection.lock().map_err(|_|rusqlite::Error::InvalidQuery)?;
