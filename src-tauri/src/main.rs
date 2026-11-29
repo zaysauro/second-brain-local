@@ -15,7 +15,10 @@ fn main(){
   commands::library::index_library,
   commands::ai::ollama_status,
   commands::ai::ask_local_brain,
-  commands::ai::embed_pending_documents
+  commands::ai::embed_pending_documents,
+  commands::notes::list_notes,
+  commands::notes::save_note,
+  commands::notes::delete_note
  ])
  .run(tauri::generate_context!()).expect("Erro ao executar o Second Brain Local");
 }
