@@ -19,7 +19,7 @@ Feche e reabra o Terminal após instalar Rust.
 ```bash
 git clone https://github.com/zaysauro/second-brain-local.git
 cd second-brain-local
-git checkout feature/fase-1-foundation
+git checkout feature/knowledge-graph-macos
 bash scripts/macos-setup.sh
 ```
 O script verifica ferramentas, instala dependências JS e executa checks TypeScript, build Vite e `cargo check`. Não instala ferramentas do sistema automaticamente.
@@ -32,10 +32,10 @@ npm run tauri:build
 Artefatos: `src-tauri/target/release/bundle/`. Distribuição pública exige assinatura e notarização Apple; para uso local, siga o aviso do Gatekeeper se aparecer.
 
 ## Dados e privacidade
-O banco fica no diretório de dados do usuário, resolvido pelo crate `directories`. Nenhum arquivo pessoal é indexado nesta fase e nenhum conteúdo é enviado a serviços externos. Não armazene senhas, tokens ou chaves de API em notas sem proteção; ainda não existe cofre de segredos.
+O banco fica no diretório de dados do usuário, resolvido pelo crate `directories`. Nesta versão, nós e relações do grafo são persistidos localmente. Nenhum arquivo pessoal é indexado automaticamente e nenhum conteúdo é enviado a serviços externos. Não armazene senhas, tokens ou chaves de API em notas sem proteção; ainda não existe cofre de segredos.
 
 ## Estado funcional
-A Fase 1 entrega janela desktop, dashboard, métricas do dispositivo e SQLite inicial. Chat, Ollama, importação documental, embeddings e RAG ainda não estão disponíveis; esses módulos são placeholders.
+O dashboard e o Knowledge Graph estão implementados. O grafo permite criar notas, projetos, pessoas, conceitos e fontes; pesquisar, inspecionar e relacionar nós. A ingestão documental, links Markdown automáticos, Ollama, embeddings, RAG e chat ainda estão no roadmap.
 
 ## Diagnóstico
 - `npm run check`: valida TypeScript.
