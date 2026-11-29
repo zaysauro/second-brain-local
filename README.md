@@ -2,9 +2,21 @@
 
 Aplicativo desktop local-first para organizar conhecimento pessoal com IA local. Desenvolvido para macOS e Windows com Tauri 2, Rust, React, TypeScript e SQLite.
 
+## Começar no Mac
+
+Consulte [o guia de instalação macOS](docs/MACOS-QUICKSTART.md). Com os pré-requisitos instalados:
+
+```bash
+git clone https://github.com/zaysauro/second-brain-local.git
+cd second-brain-local
+git checkout feature/fase-1-foundation
+bash scripts/macos-setup.sh
+npm run tauri:dev
+```
+
 ## Estado do projeto
 
-**Fase 1 — Fundação em implementação**
+**Fase 1 — Fundação desktop**
 - Shell desktop Tauri 2 e interface React.
 - Dashboard com métricas do sistema operacional.
 - Banco SQLite no diretório de dados do usuário.
@@ -28,18 +40,9 @@ npm run build
 npm run tauri:dev
 ```
 
-Backend Rust:
+Backend Rust: `cd src-tauri && cargo check`
 
-```bash
-cd src-tauri
-cargo check
-```
-
-Build:
-
-```bash
-npm run tauri:build
-```
+Build desktop: `npm run tauri:build`
 
 Os artefatos são gerados em `src-tauri/target/release/bundle`. Builds macOS devem rodar em macOS; builds Windows devem rodar em Windows. Assinatura e notarização macOS exigem certificados próprios.
 
