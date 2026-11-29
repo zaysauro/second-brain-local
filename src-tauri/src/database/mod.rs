@@ -91,6 +91,16 @@ impl Database {
   let mut s=c.prepare("SELECT d.id,dc.content FROM documents d JOIN document_content dc ON dc.document_id=d.id LEFT JOIN document_embeddings e ON e.document_id=d.id WHERE e.document_id IS NULL AND d.status='indexed' LIMIT 100")?;
   let rows=s.query_map([],|r|Ok((r.get(0)?,r.get(1)?)))?;rows.collect()
  }
+ pub fn semantic_search(&self,query_vector:&[f32],limit:usize)->Result<Vec<(String,String,String,f32)>>{
+  let c=self.connection.lock().map_err(|_|rusqlite::Error::InvalidQuery)?;
+  let mut stmt=c.prepare("SELECT d.id,d.file_name,dc.content,e.vector_json FROM document_embeddings e JOIN documents d ON d.id=e.document_id JOIN document_content dc ON dc.document_id=d.id")?;
+  let rows=stmt.query_map([],|r|Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?,r.get::<_,String>(2)?,r.get::<_,String>(3)?)))?;
+  let mut scored=Vec::new();
+  for row in rows {let (id,name,content,json)=row?;let vector:Vec<f32>=match serde_json::from_str(&json){Ok(v)=>v,Err(_)=>continue};if vector.len()!=query_vector.len()||vector.is_empty(){continue}
+   let dot:f32=vector.iter().zip(query_vector).map(|(a,b)|a*b).sum();let na:f32=vector.iter().map(|v|v*v).sum::<f32>().sqrt();let nb:f32=query_vector.iter().map(|v|v*v).sum::<f32>().sqrt();if na>0.0&&nb>0.0{scored.push((id,name,content,dot/(na*nb)))}
+  }
+  scored.sort_by(|a,b|b.3.partial_cmp(&a.3).unwrap_or(std::cmp::Ordering::Equal));scored.truncate(limit);Ok(scored)
+ }
  pub fn add_watched_folder(&self,path:&str)->Result<()>{
   let c=self.connection.lock().map_err(|_|rusqlite::Error::InvalidQuery)?;
   c.execute("INSERT INTO watched_folders(path) VALUES(?1) ON CONFLICT(path) DO UPDATE SET enabled=1",params![path])?;Ok(())
