@@ -1,35 +1,31 @@
 # Second Brain Local (SBL)
 
-Aplicativo desktop local-first para organizar conhecimento pessoal com IA local. Desenvolvido para macOS e Windows com Tauri 2, Rust, React, TypeScript e SQLite.
+Aplicativo desktop local-first para organizar conhecimento pessoal com IA local. Desenvolvido para macOS Apple Silicon/Intel e Windows com Tauri 2, Rust, React, TypeScript e SQLite.
 
 ## Começar no Mac
 
-Consulte [o guia de instalação macOS](docs/MACOS-QUICKSTART.md). Com os pré-requisitos instalados:
+Consulte [o guia de instalação macOS](docs/MACOS-QUICKSTART.md). Pré-requisitos: Node.js 20+, Rust stable e Xcode Command Line Tools.
 
 ```bash
 git clone https://github.com/zaysauro/second-brain-local.git
 cd second-brain-local
-git checkout feature/fase-1-foundation
+git checkout feature/knowledge-graph-macos
 bash scripts/macos-setup.sh
 npm run tauri:dev
 ```
 
-## Estado do projeto
+## Funcionalidades implementadas
 
-**Fase 1 — Fundação desktop**
-- Shell desktop Tauri 2 e interface React.
-- Dashboard com métricas do sistema operacional.
-- Banco SQLite no diretório de dados do usuário.
-- Esquema inicial para documentos e memórias.
-- Estrutura modular para integração futura com Ollama.
+- Aplicativo desktop Tauri 2 com dashboard e métricas locais.
+- SQLite no diretório de dados do usuário, em modo WAL.
+- Knowledge Graph persistente: nós de nota, projeto, pessoa, conceito e fonte.
+- Visualização SVG de nós e relações, com busca, inspeção, criação de itens e conexões nomeadas.
+- Migração aditiva do banco; nenhuma tabela ou dado anterior é apagado.
+- Setup macOS e CI de compilação para macOS e Windows.
 
-Ainda não há ingestão documental, RAG ou chat com IA nesta fase. A interface identifica os módulos ainda não implementados.
+## Limites atuais
 
-## Requisitos
-
-- Node.js 20+ e npm.
-- Rust stable via rustup.
-- Pré-requisitos nativos do Tauri 2: https://v2.tauri.app/start/prerequisites/
+O grafo já persiste e visualiza dados reais, mas a criação de nós ainda é manual. Ingestão de Markdown, links automáticos `[[wiki-style]]`, backlinks, layout force-directed, zoom/pan, Ollama, embeddings, RAG e chat ainda estão no roadmap. Não são inseridos dados fictícios automaticamente.
 
 ## Desenvolvimento
 
@@ -37,35 +33,19 @@ Ainda não há ingestão documental, RAG ou chat com IA nesta fase. A interface 
 npm install
 npm run check
 npm run build
+cd src-tauri && cargo check
+cd ..
 npm run tauri:dev
 ```
 
-Backend Rust: `cd src-tauri && cargo check`
-
-Build desktop: `npm run tauri:build`
-
-Os artefatos são gerados em `src-tauri/target/release/bundle`. Builds macOS devem rodar em macOS; builds Windows devem rodar em Windows. Assinatura e notarização macOS exigem certificados próprios.
+Build desktop: `npm run tauri:build`. Artefatos em `src-tauri/target/release/bundle/`. Builds nativos devem ser feitos no respectivo sistema operacional; assinatura e notarização macOS exigem certificados próprios.
 
 ## Privacidade e persistência
 
-O banco SQLite é criado no diretório de dados do usuário resolvido pelo crate `directories`. Os arquivos originais não são movidos, renomeados, apagados nem enviados para serviços externos. Nesta fase, não há comunicação de rede com serviços de IA.
+O banco SQLite é criado no diretório de dados do usuário via crate `directories`. Nós e relações do grafo ficam nesse banco local. O projeto não envia conteúdo para serviços externos nem altera, move ou apaga documentos originais. A integração com provedores de IA ainda não está ativa.
 
-## Estrutura
+## Documentação
 
-- `src/`: interface React.
-- `src-tauri/src/commands/`: comandos nativos.
-- `src-tauri/src/database/`: banco e migrações iniciais.
-- `docs/`: arquitetura e instruções de desenvolvimento.
-
-## Roadmap
-
-1. Fundação desktop e persistência local.
-2. Descoberta do Ollama e chat local.
-3. Biblioteca e ingestão documental.
-4. Busca híbrida e RAG com citações.
-5. Memória persistente e consolidação.
-6. Knowledge Graph.
-7. Contradições e inteligência temporal.
-8. Monitoramento de pastas.
-9. Segurança, backup e restauração.
-10. CI multiplataforma e instaladores.
+- [Instalação macOS](docs/MACOS-QUICKSTART.md)
+- [Arquitetura](docs/ARCHITECTURE.md)
+- [Modelo e interações do Knowledge Graph](docs/KNOWLEDGE-GRAPH.md)
