@@ -1,6 +1,6 @@
 import{useEffect,useMemo,useState}from"react";
 import{invoke}from"@tauri-apps/api/core";
-import{BrainCircuit,Plus,Save,Search,ShieldCheck,Archive,AlertTriangle}from"lucide-react";
+import{BrainCircuit,Plus,Save,Search,ShieldCheck,AlertTriangle}from"lucide-react";
 type Memory={id:string;category:string;content:string;confidence:number;source_refs:string;status:"candidate"|"confirmed"|"rejected"|"archived";created_at:string};
 const labels:Record<Memory["status"],string>={candidate:"Candidata",confirmed:"Confirmada",rejected:"Rejeitada",archived:"Arquivada"};
 export default function MemoriesPage(){
